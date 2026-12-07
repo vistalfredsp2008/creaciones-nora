@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Creaciones Nora | Catálogo de Personalizados</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=3">
+</head>
+
+<body>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast">Mensaje</div>
+
+    <!-- HEADER (Con acceso oculto para administrador al mantener presionado o dar 5 toques) -->
+    <header id="storeHeader">
+        <h1 id="storeTitle">Creaciones Nora</h1>
+        <p id="storeSubtitle">Sublimación, vinil textil y regalos personalizados</p>
+    </header>
+
+    <!-- SEARCH & FILTERS -->
+    <div class="controls-container">
+        <div class="search-box">
+            <span>🔍</span>
+            <input type="text" id="searchInput" placeholder="Buscar tazas, playeras, monederos, llaveros..."
+                oninput="renderCatalog()">
+        </div>
+        <div class="categories" id="categoryBar"></div>
+
+        <!-- BARRA PARA ORDENAR Y COMPARTIR CATEGORÍA COMPLETA -->
+        <div class="category-bar-header">
+            <div class="category-bar-title" id="activeCatLabel">
+                Catálogo completo <span>(0 productos)</span>
+            </div>
+            <div class="category-bar-actions">
+                <select id="sortSelect" class="sort-select" onchange="renderCatalog()" aria-label="Ordenar productos">
+                    <option value="featured">Orden: Destacados</option>
+                    <option value="price-asc">Precio: Menor a mayor</option>
+                    <option value="price-desc">Precio: Mayor a menor</option>
+                </select>
+                <button class="btn-share-cat" onclick="shareCurrentCategory()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                    </svg>
+                    <span id="shareCatBtnText">Compartir catálogo</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CATALOG GRID -->
+    <main class="container">
+        <div id="progressiveSyncPill" class="progressive-sync-pill">
+            ⏳ Cargando el resto del catálogo en segundo plano...
+        </div>
+        <div class="products-grid" id="productsGrid">
+            <div class="empty-state">Cargando catálogo...</div>
+        </div>
+    </main>
+
+    <!-- FLOATING CART BAR -->
+    <div class="floating-cart" id="floatingCart" onclick="openCartModal()">
+        <div>
+            <span class="cart-badge" id="cartCount">0</span>
+            <span style="font-size: 0.92rem; font-weight: 500;">Ver mi pedido</span>
+        </div>
+        <div style="font-weight: 700; font-size: 1.05rem;" id="cartTotalBar">$0.00</div>
+    </div>
+
+    <!-- MODAL: PRODUCT DETAIL CON GALERÍA, VIDEO Y TABLA DE ESCALAS -->
+    <div class="modal-overlay" id="detailModal" onclick="closeModalOnBackdrop(event, 'detailModal')">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="detailTitle">Producto</h2>
+                <button class="close-btn" onclick="closeModal('detailModal')">✕</button>
+            </div>
+
+            <div class="detail-gallery-wrap" id="detailGalleryWrap">
+                <img id="detailImg" class="detail-img" src="" alt="Producto" onclick="openImageLightbox()">
+                <button type="button" class="detail-video-btn" id="detailVideoBtn"
+                    onclick="event.stopPropagation(); openProductVideoModal()" style="display:none;">
+                    ▶ Ver video
+                </button>
+                <span class="detail-zoom-hint">🔍 Toca para ampliar</span>
+                <button class="gallery-nav-btn prev" id="detailPrevBtn" onclick="navigateDetailPhoto(-1)"
+                    style="display:none;">‹</button>
+                <button class="gallery-nav-btn next" id="detailNextBtn" onclick="navigateDetailPhoto(1)"
+                    style="display:none;">›</button>
+            </div>
+            <div class="detail-thumbs-row" id="detailThumbsRow" style="display:none;"></div>
+
+            <span class="product-cat" id="detailCat">Categoría</span>
+            <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin: 6px 0;">
+                <div style="font-size: 1.3rem; font-weight: 700; color: var(--primary);" id="detailPrice">$0.00</div>
+                <span id="detailMinBadge"
+                    style="font-size:0.78rem; font-weight:600; color:var(--secondary); background:#f2edf7; padding:3px 9px; border-radius:8px; display:none;"></span>
+            </div>
+
+            <!-- TABLA DE PRECIOS POR VOLUMEN -->
+            <div class="price-scale-box" id="detailPriceScaleBox" style="display:none;">
+                <div class="price-scale-header">
+                    <span>📊 Precios por cantidad (c/u)</span>
+                    <span style="font-weight:400; font-size:0.7rem; color:var(--text-muted);">Se aplica
+                        automático</span>
+                </div>
+                <div class="price-scale-grid" id="detailPriceScaleGrid"></div>
+            </div>
+
+            <p id="detailDesc"
+                style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.45; margin-bottom: 18px;"></p>
+            <div class="detail-actions">
+                <button class="btn btn-primary" id="detailAddBtn" onclick="addFromDetail()">Agregar al pedido</button>
+                <button class="btn-share-detail" onclick="shareFromDetail()" title="Compartir este producto">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                    </svg>
+                    <span>Compartir</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MINI-VISOR FLOTANTE DE VIDEO (YOUTUBE, TIKTOK, INSTAGRAM, FACEBOOK) -->
+    <div class="modal-overlay video-modal-overlay" id="videoModal" onclick="closeVideoModalOnBackdrop(event)">
+        <div class="modal video-modal-box" id="videoModalBox">
+            <div class="modal-header" style="margin-bottom: 10px; padding-bottom: 8px;">
+                <div style="min-width: 0;">
+                    <span class="video-platform-badge" id="videoPlatformBadge">Video</span>
+                    <h2 id="videoModalTitle" style="font-size: 1rem; margin-top: 3px;">Demostración</h2>
+                </div>
+                <button class="close-btn" onclick="closeProductVideoModal()" aria-label="Cerrar video">✕</button>
+            </div>
+            <div class="video-player-stage is-vertical" id="videoPlayerStage"></div>
+            <div class="video-modal-footer">
+                <span class="video-footer-hint">Si no carga dentro del visor, ábrelo en su app:</span>
+                <a id="videoOriginalLink" href="#" target="_blank" rel="noopener noreferrer"
+                    class="btn-open-original-video">
+                    Abrir video original ↗
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIGHTBOX FULLSCREEN CON ZOOM INTERACTIVO -->
+    <div class="lightbox-overlay" id="imageLightbox" onclick="closeLightboxOnBackdrop(event)">
+        <div class="lightbox-top-bar">
+            <span class="lightbox-counter" id="lightboxCounter">1 / 1</span>
+            <div class="lightbox-top-actions">
+                <button class="lightbox-zoom-btn" id="lightboxZoomBtn" onclick="toggleLightboxZoom()"
+                    aria-label="Acercar o alejar imagen">🔍 1x</button>
+                <button class="lightbox-close-btn" onclick="closeImageLightbox()"
+                    aria-label="Cerrar imagen ampliada">✕</button>
+            </div>
+        </div>
+        <button class="lightbox-nav-btn prev" id="lightboxPrevBtn" onclick="navigateDetailPhoto(-1)"
+            aria-label="Imagen anterior">‹</button>
+        <div class="lightbox-stage" id="lightboxStage">
+            <img id="lightboxImg" class="lightbox-img" src="" alt="Vista ampliada" draggable="false">
+        </div>
+        <button class="lightbox-nav-btn next" id="lightboxNextBtn" onclick="navigateDetailPhoto(1)"
+            aria-label="Siguiente imagen">›</button>
+        <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+
+    <!-- MODAL: SHARE OPTIONS -->
+    <div class="modal-overlay" id="shareModal" onclick="closeModalOnBackdrop(event, 'shareModal')">
+        <div class="modal" style="max-width: 440px;">
+            <div class="modal-header">
+                <h2 id="shareModalTitle">Compartir</h2>
+                <button class="close-btn" onclick="closeModal('shareModal')">✕</button>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">
+                Envíalo directo a un cliente por WhatsApp o copia el texto y enlace:
+            </p>
+            <img id="sharePreviewImg" class="share-preview-img" src="" alt="Vista previa">
+            <div class="share-preview-text" id="sharePreviewBox"></div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button class="btn btn-whatsapp" onclick="shareViaWhatsAppDirect()">
+                    <span>📲 Compartir por WhatsApp</span>
+                </button>
+                <button class="btn btn-primary" onclick="copyShareText()">
+                    <span>📋 Copiar texto y enlace</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SHOPPING CART & WHATSAPP -->
+    <div class="modal-overlay" id="cartModal" onclick="closeModalOnBackdrop(event, 'cartModal')">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>Tu Pedido</h2>
+                <button class="close-btn" onclick="closeModal('cartModal')">✕</button>
+            </div>
+            <div id="cartItemsList"></div>
+            <div class="cart-total-box">
+                <div class="cart-total-row">
+                    <span>Total estimado:</span>
+                    <span id="cartModalTotal">$0.00</span>
+                </div>
+                <div class="cart-deposit-row">
+                    <span>Anticipo sugerido (50%):</span>
+                    <span id="cartModalDeposit">$0.00</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Tu nombre *</label>
+                <input type="text" id="customerName" class="form-control" placeholder="Ej. María López">
+            </div>
+            <div class="form-group">
+                <label>Detalles de personalización (opcional)</label>
+                <textarea id="customerNotes" class="form-control" rows="2"
+                    placeholder="Ej. Talla M, temática de dinosaurios, nombre 'Mateo'..."></textarea>
+            </div>
+            <button class="btn btn-whatsapp" onclick="sendWhatsAppOrder()">
+                <span>📲 Enviar pedido por WhatsApp</span>
+            </button>
+            <button class="btn btn-clear-cart" style="margin-top: 8px;" onclick="clearCart()">🗑️ Vaciar pedido</button>
+        </div>
+    </div>
+
+    <!-- MODAL: ADMIN PIN -->
+    <div class="modal-overlay" id="pinModal" onclick="closeModalOnBackdrop(event, 'pinModal')">
+        <div class="modal" style="max-width: 360px;">
+            <div class="modal-header">
+                <h2>Acceso Administrador</h2>
+                <button class="close-btn" onclick="closeModal('pinModal')">✕</button>
+            </div>
+            <div class="form-group">
+                <label>Ingresa tu PIN de seguridad</label>
+                <input type="password" id="pinInput" class="form-control" inputmode="numeric" maxlength="8"
+                    placeholder="••••" onkeydown="if(event.key==='Enter') verifyPin()">
+            </div>
+            <button class="btn btn-primary" onclick="verifyPin()">Entrar</button>
+        </div>
+    </div>
+
+    <!-- MODAL: ADMIN PANEL -->
+    <div class="modal-overlay" id="adminModal">
+        <div class="modal" style="max-width: 640px;">
+            <div class="modal-header">
+                <h2>Panel Creaciones Nora</h2>
+                <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
+            </div>
+
+            <div class="admin-tabs">
+                <button class="admin-tab active" id="tabFormBtn" onclick="switchAdminTab('form')">+ Producto</button>
+                <button class="admin-tab" id="tabListBtn" onclick="switchAdminTab('list')">Inventario (<span
+                        id="adminCount">0</span>)</button>
+                <button class="admin-tab" id="tabCatsBtn" onclick="switchAdminTab('cats')">Categorías</button>
+                <button class="admin-tab" id="tabConfigBtn" onclick="switchAdminTab('config')">Ajustes</button>
+            </div>
+
+            <!-- TAB 1: ADD / EDIT PRODUCT -->
+            <div id="adminTabForm">
+                <input type="hidden" id="editProdId">
+                <div class="form-group">
+                    <label>Nombre del producto *</label>
+                    <input type="text" id="prodName" class="form-control"
+                        placeholder="Ej. Monedero Personalizado Sublimado">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Categoría *</label>
+                        <select id="prodCat" class="form-control"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Venta mínima (piezas) *</label>
+                        <input type="number" id="prodMinQty" class="form-control" min="1" value="1"
+                            placeholder="Ej. 1 o 12">
+                    </div>
+                </div>
+
+                <!-- ESCALAS DE PRECIO POR CANTIDAD (LIBRES Y DINÁMICAS) -->
+                <div class="tiers-admin-box">
+                    <div class="tiers-admin-title">Precios unitarios por volumen ($ MXN)</div>
+                    <div class="tiers-admin-hint">Define tu precio base (desde la venta mínima) y agrega las escalas de
+                        mayoreo que necesites (ej. a partir de 12, 25 o 50 piezas).</div>
+
+                    <div class="base-tier-row">
+                        <label>Precio base unitario (desde venta mínima) *</label>
+                        <input type="number" id="prodPrice" class="form-control" step="0.50" placeholder="Ej. 180">
+                    </div>
+
+                    <div id="dynamicTiersContainer"></div>
+
+                    <button type="button" class="btn-add-tier" onclick="addDynamicTierRow()">+ Agregar escala de
+                        mayoreo</button>
+                </div>
+
+                <div class="form-group">
+                    <label>Descripción / Medidas / Detalles</label>
+                    <textarea id="prodDesc" class="form-control" rows="2"
+                        placeholder="Incluye diseño personalizado, caja individual..."></textarea>
+                </div>
+
+                <!-- ENLACE DE VIDEO DEMOSTRATIVO -->
+                <div class="form-group">
+                    <label>Enlace de video demostración (opcional — YouTube, TikTok, Instagram o Facebook)</label>
+                    <input type="url" id="prodVideoUrl" class="form-control"
+                        placeholder="https://youtube.com/shorts/... o https://www.tiktok.com/...">
+                </div>
+
+                <!-- GALERÍA DE MÚLTIPLES FOTOS CON ARRASTRAR Y SOLTAR -->
+                <div class="form-group">
+                    <label>Fotos del producto (puedes subir varias a la vez o por partes)</label>
+                    <input type="file" id="prodFile" class="form-control" accept="image/*" multiple
+                        onchange="handleMultipleImagesUpload(event)" style="margin-bottom: 6px;">
+                    <div class="url-add-row">
+                        <input type="text" id="prodImgUrl" class="form-control"
+                            placeholder="O pega enlace de imagen (https://...)"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault(); addUrlToGallery();}">
+                        <button type="button" class="btn-small-add" onclick="addUrlToGallery()">+ Agregar URL</button>
+                    </div>
+                    <div id="adminGalleryHint" class="admin-gallery-hint">
+                        💡 Arrastra las fotos con el mouse o usa ◀ ▶ para ordenarlas. La #1 será la portada.
+                    </div>
+                    <div id="adminGalleryContainer" class="admin-gallery-grid"></div>
+                    <div id="adminGalleryEmpty" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 6px;">
+                        Sin fotos agregadas. La primera foto será la portada principal.
+                    </div>
+                </div>
+
+                <div class="form-row" style="margin-bottom: 13px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" id="prodAvailable" checked style="width: 18px; height: 18px;">
+                        <label for="prodAvailable" style="margin: 0; font-size: 0.82rem; font-weight: 600;">Disponible
+                            para pedidos</label>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" id="prodFeatured" style="width: 18px; height: 18px;">
+                        <label for="prodFeatured"
+                            style="margin: 0; font-size: 0.82rem; font-weight: 600; color: #b87b00;">★ Destacado /
+                            Popular</label>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" id="saveProdBtn" onclick="saveProduct()">Guardar Producto</button>
+                    <button class="btn btn-secondary" id="cancelEditBtn" style="display: none; width: auto;"
+                        onclick="resetProductForm()">Cancelar</button>
+                </div>
+            </div>
+
+            <!-- TAB 2: PRODUCT LIST -->
+            <div id="adminTabList" style="display: none;">
+                <div class="admin-filter-row">
+                    <input type="text" id="adminSearch" class="form-control" placeholder="Filtrar mis productos..."
+                        oninput="renderAdminList()">
+                    <select id="adminCatFilter" class="form-control" onchange="renderAdminList()">
+                        <option value="Todos">Todas las categorías</option>
+                    </select>
+                </div>
+                <div id="adminProductsList"></div>
+            </div>
+
+            <!-- TAB 3: CATEGORY MANAGER -->
+            <div id="adminTabCats" style="display: none;">
+                <div class="form-group">
+                    <label>Crear nueva categoría</label>
+                    <div class="url-add-row">
+                        <input type="text" id="newCategoryInput" class="form-control"
+                            placeholder="Ej. Gorras, Reconocimientos, Invitaciones..."
+                            onkeydown="if(event.key==='Enter'){event.preventDefault(); addNewCategory();}">
+                        <button type="button" class="btn-small-add" onclick="addNewCategory()">+ Crear</button>
+                    </div>
+                </div>
+                <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">
+                    Al renombrar una categoría, todos los productos asignados a ella se actualizan automáticamente.
+                </div>
+                <div id="adminCategoriesList"></div>
+            </div>
+
+            <!-- TAB 4: SETTINGS -->
+            <div id="adminTabConfig" style="display: none;">
+                <div class="form-group">
+                    <label>Número de WhatsApp para recibir pedidos (con lada 521)</label>
+                    <input type="text" id="cfgWhatsapp" class="form-control" placeholder="5219991234567">
+                </div>
+                <div class="form-group">
+                    <label>Subtítulo de la tienda</label>
+                    <input type="text" id="cfgSubtitle" class="form-control"
+                        placeholder="Sublimación, vinil textil y regalos personalizados">
+                </div>
+                <div class="form-group">
+                    <label>Cambiar PIN de Administrador</label>
+                    <input type="text" id="cfgPin" class="form-control" maxlength="8" placeholder="1234">
+                </div>
+                <button class="btn btn-primary" onclick="saveSettings()">Guardar Configuración</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=2"></script>
+</body>
+
+</html>
